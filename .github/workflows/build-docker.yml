@@ -15,7 +15,7 @@ jobs:
 
     - uses: actions/setup-node@v4
       with:
-        node-version: '26'
+        node-version: '26.15.1' # >= 26.15.1 for CVE-2026-143945
         cache: 'yarn'
 
     - name: Enable corepack

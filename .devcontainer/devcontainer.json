@@ -7,6 +7,14 @@
     "service": "app",
     "workspaceFolder": "/workspaces/fasset-indexer",
     "remoteUser": "node",
+    // The typescript-node:26 base image still ships Node 26.13.1, which is
+    // vulnerable to CVE-2026-143945 (26.0.0-26.15.0). Install a fixed release
+    // over it; drop this once the base image ships >= 26.15.1.
+    "features": {
+        "ghcr.io/devcontainers/features/node:1": {
+            "version": "26.15.1"
+        }
+    },
     // Stop postgres with the workspace container rather than leaving it running.
     "shutdownAction": "stopCompose",
     // Bind mounts moved to compose.yaml: "mounts" is only honoured for
