@@ -50,7 +50,6 @@ export const EVENTS = {
     AGENT_SETTING_CHANGED: "AgentSettingChanged",
     AVAILABLE_AGENT_EXITED: "AvailableAgentExited",
     AGENT_ENTERED_AVAILABLE: "AgentAvailable",
-    AGENT_DESTROYED: "AgentDestroyed",
     SELF_CLOSE: "SelfClose",
     // announcements
     AGENT_VAULT_DESTROY_ANNOUNCED: "AgentDestroyAnnounced",

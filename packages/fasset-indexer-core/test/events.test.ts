@@ -221,6 +221,31 @@ describe("FAsset evm events", () => {
       expect(confirmedClosedMintingPayment.depositedUBA).to.equal(confirmedClosedMintingPaymentEvent.args[2])
     })
 
+    it("should store agent destroyed, mark the vault destroyed and drop its live info", async () => {
+      const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+      const [agentVault] = await fixture.storeInitialAgents(FAssetType.FXRP)
+      const setup = context.orm.em.fork()
+      setup.create(Entities.AgentVaultInfo, {
+        agentVault: await setup.findOneOrFail(Entities.AgentVault, { address: { hex: agentVault.address.hex } }),
+        status: 0, publiclyAvailable: true, freeCollateralLots: 0n,
+        totalVaultCollateralWei: 0n, freeVaultCollateralWei: 0n, vaultCollateralRatioBIPS: 0n,
+        totalPoolCollateralNATWei: 0n, freePoolCollateralNATWei: 0n, poolCollateralRatioBIPS: 0n,
+        totalAgentPoolTokensWei: 0n, freeAgentPoolTokensWei: 0n,
+        mintedUBA: 0n, reservedUBA: 0n, redeemingUBA: 0n, poolRedeemingUBA: 0n, dustUBA: 0n,
+        liquidationStartTimestamp: 0, maxLiquidationAmountUBA: 0n,
+        liquidationPaymentFactorVaultBIPS: 0n, liquidationPaymentFactorPoolBIPS: 0n,
+        underlyingBalanceUBA: 0n, requiredUnderlyingBalanceUBA: 0n, freeUnderlyingBalanceUBA: 0n
+      })
+      await setup.flush()
+      const agentDestroyedEvent = await fixture.generateEvent(EVENTS.ASSET_MANAGER.AGENT_VAULT_DESTROYED, assetManagerXrp)
+      expect(await storer.processEvent(agentDestroyedEvent)).to.equal(true)
+      const em = context.orm.em.fork()
+      const vault = { address: { hex: agentVault.address.hex } }
+      expect(await em.count(Entities.AgentVaultDestroyed, { agentVault: vault })).to.equal(1)
+      expect((await em.findOneOrFail(Entities.AgentVault, vault)).destroyed).to.equal(true)
+      expect(await em.count(Entities.AgentVaultInfo, { agentVault: vault })).to.equal(0)
+    })
+
     it("should store agent ping", async () => {
       const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
       await fixture.storeInitialAgents(FAssetType.FXRP)

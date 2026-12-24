@@ -93,9 +93,6 @@ export class EventStorer {
       } case EVENTS.ASSET_MANAGER.AGENT_SETTING_CHANGED: {
         await this.onAgentSettingChanged(em, evmLog, log.args)
         break
-      } case EVENTS.ASSET_MANAGER.AGENT_DESTROYED: {
-        await this.onAgentDestroyed(em, log.args)
-        break
       } case EVENTS.ASSET_MANAGER.VAULT_COLLATERAL_WITHDRAWAL_ANNOUNCED: {
         await this.onVaultCollateralWithdrawalAnnounced(em, evmLog, log.args)
         break
@@ -479,6 +476,12 @@ export class EventStorer {
     const fasset = this.lookup.assetManagerAddressToFAssetType(evmLog.address.hex)
     const [ agentVault ] = logArgs
     const _agentVault = await em.findOneOrFail(Entities.AgentVault, { address: { hex: agentVault } })
+    // a destroyed vault has no live state left to watch
+    const agentVaultInfo = await em.findOne(Entities.AgentVaultInfo, { agentVault: _agentVault })
+    if (agentVaultInfo != null) {
+      em.remove(agentVaultInfo)
+    }
+    _agentVault.destroyed = true
     return em.create(Entities.AgentVaultDestroyed, { evmLog, fasset, agentVault: _agentVault })
   }
 
@@ -529,19 +532,6 @@ export class EventStorer {
     if (isUntracked) return // untracked agents don't have agent vault info property
     const agentVaultEntity = await em.findOneOrFail(Entities.AgentVaultInfo, { agentVault: { address: { hex: agentVault }}})
     agentVaultEntity.publiclyAvailable = true
-  }
-
-  protected async onAgentDestroyed(
-    em: EntityManager,
-    logArgs: AssetManager.AgentDestroyedEvent.OutputTuple
-  ): Promise<void> {
-    const [ agentVault ] = logArgs
-    const agentVaultEntity = await em.findOneOrFail(Entities.AgentVault, { address: { hex: agentVault }})
-    const agentVaultInfo = await em.findOne(Entities.AgentVaultInfo, { agentVault: agentVaultEntity })
-    if (agentVaultInfo) {
-      em.remove(agentVaultInfo)
-    }
-    agentVaultEntity.destroyed = true
   }
 
   protected async onSelfClose(

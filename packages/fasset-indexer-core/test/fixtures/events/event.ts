@@ -96,7 +96,7 @@ export class EventFixture extends EventGeneration {
         return this.generateAgentVaultDestroyAnnounced()
       } case EVENTS.ASSET_MANAGER.AGENT_SETTING_CHANGED: {
         return this.generateAgentSettingsChanged()
-      } case EVENTS.ASSET_MANAGER.AGENT_DESTROYED: {
+      } case EVENTS.ASSET_MANAGER.AGENT_VAULT_DESTROYED: {
         return this.generateAgentDestroyed()
       } case EVENTS.ASSET_MANAGER.SELF_CLOSE: {
         return this.generateSelfClose()
