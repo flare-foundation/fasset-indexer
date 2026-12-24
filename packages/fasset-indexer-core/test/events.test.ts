@@ -947,6 +947,30 @@ describe("FAsset evm events", () => {
 
   describe("edge cases", () => {
 
+    it("should store agent vaults of different asset managers that share an underlying address", async () => {
+      // the asset manager only stops an underlying address being reused within itself; on coston
+      // FTestXRP and FSimCoinX both run on testXRP, so one address can back a vault in each
+      await fixture.storeInitialAgents(FAssetType.FXRP)
+      const underlyingAddress = "rSharedUnderlyingAddress1111111111"
+      const vaults: string[] = []
+      for (const assetManager of [ASSET_MANAGER_FXRP, "AssetManager_FSimCoinX"]) {
+        const address = context.requireContractAddress(assetManager)
+        const collateralTypeAdded = await fixture.generateEvent(EVENTS.ASSET_MANAGER.COLLATERAL_TYPE_ADDED, address)
+        await storer.processEvent(collateralTypeAdded)
+        const agentVaultCreated = await fixture.generateEvent(EVENTS.ASSET_MANAGER.AGENT_VAULT_CREATED, address)
+        agentVaultCreated.args.creationData[2] = underlyingAddress
+        agentVaultCreated.args.creationData[3] = collateralTypeAdded.args[1]
+        expect(await storer.processEvent(agentVaultCreated)).to.equal(true)
+        vaults.push(agentVaultCreated.args[1])
+      }
+      const em = context.orm.em.fork()
+      for (const vault of vaults) {
+        const agentVault = await em.findOneOrFail(Entities.AgentVault,
+          { address: { hex: vault } }, { populate: ['underlyingAddress'] })
+        expect(agentVault.underlyingAddress.text).to.equal(underlyingAddress)
+      }
+    })
+
     it("should be able to store collateral reserved events with same ids, from different fassets", async () => {
       const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
       const assetManagerBtc = context.requireContractAddress(ASSET_MANAGER_FBTC)
