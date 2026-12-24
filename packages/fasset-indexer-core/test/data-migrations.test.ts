@@ -115,7 +115,9 @@ describe("data migrations", () => {
     })
 
     it("should start normally with the switch off once the migration is recorded", async () => {
-      await setVar(context.orm.em.fork(), 'dataMigration:001-encode-evm-log-ids', 'already-done')
+      for (const migration of discoverDataMigrations()) {
+        await setVar(context.orm.em.fork(), `dataMigration:${migration.name}`, 'already-done')
+      }
       await expect(runDataMigrations(context.orm, 'safe', false)).to.eventually.be.undefined
     })
   })
