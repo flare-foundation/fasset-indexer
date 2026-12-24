@@ -1,4 +1,4 @@
-import { Entity, PrimaryKey, Property } from "@mikro-orm/core"
+import { Entity, PrimaryKey, Property, BigIntType } from "@mikro-orm/core"
 
 
 @Entity()
@@ -7,6 +7,6 @@ export class EvmBlock {
   @PrimaryKey({ type: "number" })
   index!: number
 
-  @Property({ type: "number", index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   timestamp!: number
 }

@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, Property } from '@mikro-orm/core'
+import { Entity, ManyToOne, Property, BigIntType } from '@mikro-orm/core'
 import { uint256 } from '../../custom/uint'
 import { AgentEventBound } from './_bound'
 import { EvmAddress } from '../evm/address'
@@ -7,14 +7,14 @@ import { EvmAddress } from '../evm/address'
 @Entity()
 export class LiquidationStarted extends AgentEventBound {
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   timestamp!: number
 }
 
 @Entity()
 export class FullLiquidationStarted extends AgentEventBound {
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   timestamp!: number
 }
 

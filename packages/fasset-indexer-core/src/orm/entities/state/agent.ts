@@ -1,4 +1,4 @@
-import { Entity, Property, ManyToOne, OneToOne } from '@mikro-orm/core'
+import { Entity, Property, ManyToOne, OneToOne, BigIntType } from '@mikro-orm/core'
 import { uint256 } from '../../custom/uint'
 import { AgentVault } from '../agent'
 import { CollateralTypeAdded } from '../events/token'
@@ -95,10 +95,10 @@ export class AgentVaultInfo {
   @Property({ type: new uint256() })
   dustUBA!: bigint
 
-  @Property({ type: "number", nullable: true })
+  @Property({ type: new BigIntType('number'), nullable: true })
   ccbStartTimestamp?: number
 
-  @Property({ type: "number" })
+  @Property({ type: new BigIntType('number') })
   liquidationStartTimestamp!: number
 
   @Property({ type: new uint256() })

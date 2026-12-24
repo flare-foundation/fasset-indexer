@@ -1,4 +1,4 @@
-import { Entity, Property, ManyToOne, OneToOne, Unique, Enum } from '@mikro-orm/core'
+import { Entity, Property, ManyToOne, OneToOne, Unique, Enum, BigIntType } from '@mikro-orm/core'
 import { CollateralReservationResolution } from '../../../shared'
 import { uint256 } from '../../custom/uint'
 import { EvmAddress } from '../evm/address'
@@ -12,7 +12,7 @@ import { BYTES32_LENGTH } from '../../../config/constants'
 @Unique({ properties: ['fasset', 'collateralReservationId'] })
 export class CollateralReserved extends AgentEventBound {
 
-  @Property({ type: 'number', index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   collateralReservationId!: number
 
   @ManyToOne({ entity: () => EvmAddress })
@@ -24,13 +24,13 @@ export class CollateralReserved extends AgentEventBound {
   @Property({ type: new uint256() })
   feeUBA!: bigint
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   firstUnderlyingBlock!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   lastUnderlyingBlock!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   lastUnderlyingTimestamp!: number
 
   @ManyToOne({ entity: () => UnderlyingAddress})

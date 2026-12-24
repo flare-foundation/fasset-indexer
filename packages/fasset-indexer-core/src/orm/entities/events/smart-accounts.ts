@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, Property } from "@mikro-orm/core"
+import { Entity, ManyToOne, Property, BigIntType } from "@mikro-orm/core"
 import { AgentEventBound, FAssetEventBound, PersonalAccountEventBound } from "./_bound"
 import { EvmAddress } from "../evm/address"
 import { uint256 } from "../../custom/uint"
@@ -15,7 +15,7 @@ export class SM_PersonalAccountCreated extends PersonalAccountEventBound { }
 @Entity()
 export class SM_AgentVaultAdded extends AgentEventBound {
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   agentVaultId!: number
 
 }
@@ -23,7 +23,7 @@ export class SM_AgentVaultAdded extends AgentEventBound {
 @Entity()
 export class SM_AgentVaultRemoved extends AgentEventBound {
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   agentVaultId!: number
 }
 
@@ -230,7 +230,7 @@ export class SM_SwapParamsSet extends FAssetEventBound {
 @Entity()
 export class SM_VaultAdded extends FAssetEventBound {
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   _vaultId!: number
 
   @ManyToOne(() => EvmAddress)

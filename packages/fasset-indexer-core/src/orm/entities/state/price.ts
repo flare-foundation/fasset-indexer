@@ -1,4 +1,4 @@
-import { Entity, Property, PrimaryKey } from '@mikro-orm/core'
+import { Entity, Property, PrimaryKey, BigIntType } from '@mikro-orm/core'
 import { uint256 } from '../../custom/uint'
 
 
@@ -17,6 +17,6 @@ export class FtsoPrice {
   @Property({ type: 'number' })
   decimals!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   timestamp!: number
 }

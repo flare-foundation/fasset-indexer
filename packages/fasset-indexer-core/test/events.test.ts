@@ -947,6 +947,35 @@ describe("FAsset evm events", () => {
 
   describe("edge cases", () => {
 
+    it("should store ids, underlying blocks and timestamps past 32 bits", async () => {
+      // request ids are uint64 counters advancing by up to 1000 per request, and unix
+      // timestamps pass 2^31 on 2038-01-19; a 32-bit column rejected the event on every retry
+      const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+      await fixture.storeInitialAgents(FAssetType.FXRP)
+      const event = await fixture.generateEvent(EVENTS.ASSET_MANAGER.COLLATERAL_RESERVED, assetManagerXrp)
+      const past32Bits = 2 ** 31 + 7
+      event.args[2] = BigInt(past32Bits) // collateral reservation id
+      event.args[5] = BigInt(past32Bits + 1) // first underlying block
+      event.args[6] = BigInt(past32Bits + 2) // last underlying block
+      event.args[7] = BigInt(2 ** 32) // last underlying timestamp
+      event.block.timestamp = 2 ** 31 + 1 // evm block timestamp
+      expect(await storer.processEvent(event)).to.equal(true)
+      const collateralReserved = await context.orm.em.fork().findOneOrFail(Entities.CollateralReserved,
+        { collateralReservationId: past32Bits }, { populate: ['evmLog.block'] })
+      expect(collateralReserved.firstUnderlyingBlock).to.equal(past32Bits + 1)
+      expect(collateralReserved.lastUnderlyingBlock).to.equal(past32Bits + 2)
+      expect(collateralReserved.lastUnderlyingTimestamp).to.equal(2 ** 32)
+      expect(collateralReserved.evmLog.block.timestamp).to.equal(2 ** 31 + 1)
+    })
+
+    it("should read 64-bit integers as numbers in raw queries", async () => {
+      // the api reads timestamps and request ids through raw sql, which bypasses the orm's types
+      const [row] = await context.orm.em.fork().getConnection().execute(
+        `select count(*) as n, 2147483648::int8 as big from evm_block`)
+      expect(row.n).to.equal(0)
+      expect(row.big).to.equal(2 ** 31)
+    })
+
     it("should store agent vaults of different asset managers that share an underlying address", async () => {
       // the asset manager only stops an underlying address being reused within itself; on coston
       // FTestXRP and FSimCoinX both run on testXRP, so one address can back a vault in each

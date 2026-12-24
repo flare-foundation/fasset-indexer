@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, Property, OneToOne, Unique, Enum } from "@mikro-orm/core"
+import { Entity, ManyToOne, Property, OneToOne, Unique, Enum, BigIntType } from "@mikro-orm/core"
 import { RedemptionResolution } from "../../../shared"
 import { uint256 } from "../../custom/uint"
 import { EvmAddress } from "../evm/address"
@@ -21,7 +21,7 @@ export class RedemptionRequested extends AgentEventBound {
   @Enum({ items: () => ['plain', 'tagged'], default: 'plain' })
   kind!: 'plain' | 'tagged'
 
-  @Property({ type: 'number', index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   requestId!: number
 
   @ManyToOne({ entity: () => EvmAddress })
@@ -36,13 +36,13 @@ export class RedemptionRequested extends AgentEventBound {
   @Property({ type: new uint256() })
   feeUBA!: bigint
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   firstUnderlyingBlock!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   lastUnderlyingBlock!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   lastUnderlyingTimestamp!: number
 
   @Property({ type: 'text', length: BYTES32_LENGTH, index: true })
