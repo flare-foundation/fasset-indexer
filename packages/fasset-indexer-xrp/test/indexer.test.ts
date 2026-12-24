@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { describe, before, beforeEach, after, it } from "mocha"
 import type { ORM } from "fasset-indexer-core/orm"
-import { UnderlyingTransaction } from "fasset-indexer-core/entities"
+import { UnderlyingReference, UnderlyingTransaction } from "fasset-indexer-core/entities"
 import { XrpIndexer } from "../src/indexer/xrp-indexer"
 import { createTestContext, createTestOrm, resetDatabase } from "./fixtures/context"
 import type { IXrpBlock, IXrpTransaction } from "../src/client/interface"
@@ -10,6 +10,7 @@ import type { IXrpBlock, IXrpTransaction } from "../src/client/interface"
 const AGENT = 'rAgentUnderlyingAddress1111111111'
 const SENDER = 'rSenderAddress111111111111111111'
 const TF_PARTIAL_PAYMENT = 0x00020000
+const REFERENCE = '4642505266410002' + '00'.repeat(23) + '2a'
 
 // processBlock is what turns a fetched ledger into rows; drive it without the run loop's block windows
 class TestXrpIndexer extends XrpIndexer {
@@ -65,6 +66,20 @@ describe("xrp indexer", () => {
         metaData: { TransactionResult: 'tesSUCCESS', DeliveredAmount: '1234' }
       })])
       assert.equal(await storedValue('2'.repeat(64)), 1234n)
+    })
+
+    it("should store a failed payment with its reference but no delivered value", async () => {
+      // a tec result is in the ledger and charges the fee but delivers nothing; the reference
+      // stays, since a failed redemption payment is proven and confirmed as failed
+      await index([payment('4'.repeat(64), {
+        Amount: '25000000', Flags: 0, metaData: { TransactionResult: 'tecUNFUNDED_PAYMENT' },
+        Memos: [{ Memo: { MemoData: REFERENCE.toUpperCase(), MemoType: '' } }]
+      })])
+      const em = orm.em.fork()
+      const transaction = await em.findOneOrFail(UnderlyingTransaction, { hash: '4'.repeat(64) })
+      assert.equal(transaction.value, 0n)
+      assert.equal(transaction.result, 'tecUNFUNDED_PAYMENT')
+      assert.equal(await em.count(UnderlyingReference, { reference: `0x${REFERENCE}` }), 1)
     })
 
     it("should store Amount for a payment that is not partial", async () => {

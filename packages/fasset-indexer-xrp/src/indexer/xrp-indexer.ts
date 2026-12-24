@@ -172,6 +172,10 @@ export class XrpIndexer {
   // claiming any Amount: the value is what the metadata says was delivered.
   protected deliveredDrops(transaction: IXrpNativeTransaction): bigint {
     const meta = transaction.metaData ?? transaction.meta
+    // a tec result is in the ledger and charges the fee, but delivers nothing
+    if (meta?.TransactionResult != null && meta.TransactionResult !== 'tesSUCCESS') {
+      return BigInt(0)
+    }
     const delivered = meta?.delivered_amount ?? meta?.DeliveredAmount
     if (typeof delivered === 'string' && /^[0-9]+$/.test(delivered)) {
       return BigInt(delivered)
