@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { describe, before, beforeEach, after, it } from "mocha"
 import { ConfigLoader, FAssetType } from "fasset-indexer-core"
 import { createOrm, type ORM } from "fasset-indexer-core/orm"
-import { UnderlyingReference } from "fasset-indexer-core/entities"
+import { UnderlyingReference, UnderlyingTransaction } from "fasset-indexer-core/entities"
 import { BtcIndexer } from "../src/indexer/indexer"
 import { BtcContext } from "../src/context"
 import type { BtcClient } from "../src/client/btc-client"
@@ -21,11 +21,12 @@ class TestConfigLoader extends ConfigLoader {
 const REFERENCE = '4642505266410001' + '00'.repeat(23) + '2a'
 const hash = (c: string) => c.repeat(64)
 
-// one block at height 100: a funding transaction and a payment carrying a reference
+// one block at height 100: a funding transaction and a segwit payment carrying a reference,
+// whose wtxid (`hash`) differs from its txid as it does for every segwit transaction
 function chainWithOneReference(): BtcClient {
   const funding = { txid: hash('1'), hash: hash('1'), vin: [],
     vout: [{ value: 1, n: 0, scriptPubKey: { type: 'witness_v0_keyhash', address: 'bc1qsender' } }] }
-  const payment = { txid: hash('2'), hash: hash('2'), vin: [{ txid: funding.txid, vout: 0 }],
+  const payment = { txid: hash('2'), hash: hash('3'), vin: [{ txid: funding.txid, vout: 0 }],
     vout: [{ value: 0, n: 0, scriptPubKey: { asm: `OP_RETURN ${REFERENCE}`, hex: `6a20${REFERENCE}`, type: 'nulldata' } }] }
   const txs = new Map<string, object>([[funding.txid, funding], [payment.txid, payment]])
   const block = { hash: hash('a'), height: 100, time: 1_700_000_100, tx: [funding.txid, payment.txid] }
@@ -62,5 +63,13 @@ describe("btc indexer", () => {
     const references = await orm.em.fork().find(UnderlyingReference, {})
     assert.equal(references.length, 1)
     assert.equal(references[0].fasset, FAssetType.FBTC)
+  })
+
+  it("should store a segwit payment under its txid, not its wtxid", async () => {
+    // FDC proofs and redemption confirmations name a payment by txid
+    const context = new BtcContext(chainWithOneReference(), orm, 'firstUnhandledBtcBlock', 'minBtcBlockNumber', 'btc')
+    await new BtcIndexer(context).run(100)
+    const transactions = await orm.em.fork().find(UnderlyingTransaction, {})
+    assert.deepEqual(transactions.map(tx => tx.hash), [hash('2')])
   })
 })

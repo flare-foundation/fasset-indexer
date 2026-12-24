@@ -97,8 +97,10 @@ export class DogeIndexer {
     em: EntityManager, reference: string, transaction: IDogeTx,
     address: UnderlyingAddress, block: UnderlyingBlock
   ): Promise<UnderlyingReference> {
+    // txid, not hash: for a segwit transaction `hash` is the wtxid, while FDC proofs and
+    // redemption confirmations name the payment by txid (for dogecoin the two are equal)
     const _transaction = await findOrCreateEntity(em, UnderlyingTransaction, {
-      hash: transaction.hash, block, value: BigInt(0), source: address
+      hash: transaction.txid, block, value: BigInt(0), source: address
     })
     return em.create(UnderlyingReference, {
       fasset: this.fasset, reference, transaction: _transaction, address, block
