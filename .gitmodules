@@ -4,3 +4,7 @@
 [submodule "domain/flare-smart-accounts"]
 	path = domain/flare-smart-accounts
 	url = git@gitlab.com:flarenetwork/smart-accounts/flare-smart-accounts.git
+[submodule "domain/fasset-bots"]
+	path = domain/fasset-bots
+	url = git@gitlab.com:flarenetwork/fassets/agents/fasset-bots.git
+	branch = develop

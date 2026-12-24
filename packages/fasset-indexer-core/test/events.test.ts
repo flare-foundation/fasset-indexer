@@ -238,6 +238,19 @@ describe("FAsset evm events", () => {
       expect(agentPing.query).to.equal(agentPingEvent.args[2])
     })
 
+    it("should skip agent ping for an address that is not an indexed agent vault", async () => {
+      // agentPing is permissionless on the asset manager, so anyone can emit it for any address
+      const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+      await fixture.storeInitialAgents(FAssetType.FXRP)
+      const agentPingEvent = await fixture.generateEvent(EVENTS.ASSET_MANAGER.AGENT_PING, assetManagerXrp)
+      const unknownVault = "0x000000000000000000000000000000000000dEaD"
+      agentPingEvent.args = [unknownVault, agentPingEvent.args[1], agentPingEvent.args[2]]
+      await expect(storer.processEvent(agentPingEvent)).to.eventually.equal(false)
+      const em = context.orm.em.fork()
+      expect(await em.count(Entities.AgentPing, {})).to.equal(0)
+      expect(await em.count(Entities.EvmAddress, { hex: agentPingEvent.args[1] })).to.equal(0)
+    })
+
     it("should store agent ping response", async () => {
       const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
       await fixture.storeInitialAgents(FAssetType.FXRP)
