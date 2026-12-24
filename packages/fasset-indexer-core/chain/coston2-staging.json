@@ -5,11 +5,6 @@
     "address": "0x0000000000000000000000000000000000000000"
   },
   {
-    "name": "MintingTagManager",
-    "contractName": "MintingTagManagerProxy.sol",
-    "address": "0x5B8E3913b0CA1F0450Fc84464F679911A864E580"
-  },
-  {
     "name": "FAssetOFTAdapter",
     "contractName": "FAssetOFTAdapter.sol",
     "address": "0x0000000000000000000000000000000000000000"
@@ -62,7 +57,12 @@
   {
     "name": "Relay",
     "contractName": "Relay.sol",
-    "address": "0x97702e350CaEda540935d92aAf213307e9069784"
+    "address": "0x5017728F117501A24EF9C3756C07f0d564598596"
+  },
+  {
+    "name": "FtsoV2",
+    "contractName": "FtsoV2Proxy.sol",
+    "address": "0xC4e9c78EA53db782E28f28Fdf80BaF59336B304d"
   },
   {
     "name": "FdcHub",
@@ -77,23 +77,36 @@
   {
     "name": "testUSDC",
     "contractName": "FakeERC20.sol",
-    "address": "0x30e2F4EcC079D4BD7fABc0fA99de93Bc1FEa2244"
+    "address": "0xE2Fe67d3f5014435f32958cD62EC4AEFaF5D2300",
+    "mustSwitchToProduction": true
   },
   {
     "name": "testUSDT",
     "contractName": "FakeERC20.sol",
-    "address": "0xf3803ECA2C08E5Be901118BD1A6bCB0Cb01B6d6A"
+    "address": "0x055652896Da0d99d9d369fb6b3Df661c50648672",
+    "mustSwitchToProduction": true
   },
   {
     "name": "testETH",
     "contractName": "FakeERC20.sol",
-    "address": "0x07dABfe7fC6f4e88CF1355BD09a2766bF93050cf"
+    "address": "0xf99bE55E17d1f4b7B8db779e7AAB63701C45F314",
+    "mustSwitchToProduction": true
   },
   {
     "name": "testUSDT0",
     "contractName": "FakeERC20.sol",
-    "address": "0x6F6238Dc0e9Dfa7641589aAe00e1Fbe875Ca5F1B",
+    "address": "0x0817cC966Ef09655e5CAf6d66c10324CE38d1E82",
     "mustSwitchToProduction": true
+  },
+  {
+    "name": "ForbiddenAddressList",
+    "contractName": "ForbiddenAddressList.sol",
+    "address": "0x8EE3B38A1733daBE2d9840b2E26A89038af08D0d"
+  },
+  {
+    "name": "FAssetGovernanceSettings",
+    "contractName": "FAssetGovernanceSettings.sol",
+    "address": "0x976b0E3BC3DC68eA6Af0f3DD44696F91d429cdc0"
   },
   {
     "name": "PriceReader",
@@ -107,31 +120,42 @@
   },
   {
     "name": "AgentOwnerRegistry",
-    "contractName": "AgentOwnerRegistry.sol",
-    "address": "0x2b28B1Fa39831743f934275Da10f1687b0381376",
+    "contractName": "AgentOwnerRegistryProxy.sol",
+    "address": "0x46A5D47a13C8676C1606F39B1273cb41149A7015",
     "mustSwitchToProduction": true
   },
   {
     "name": "AssetManagerController",
     "contractName": "AssetManagerControllerProxy.sol",
-    "address": "0x0f575c6eC54176a5681cD5500fc770e9133b8982",
+    "address": "0x637B6D46307612e5A2Fc684B80d144c034f22ef1",
     "mustSwitchToProduction": true
   },
   {
     "name": "AssetManager_FTestXRP",
     "contractName": "AssetManager.sol",
-    "address": "0xDeD50DA9C3492Bee44560a4B35cFe0e778F41eC5",
+    "address": "0x8719910Da1CfE579f9C54Cb92843dfF389e1Ed0D",
     "mustSwitchToProduction": true
   },
   {
     "name": "FTestXRP",
     "contractName": "FAssetProxy.sol",
-    "address": "0x8b4abA9C4BD7DD961659b02129beE20c6286e17F"
+    "address": "0x564c6a7C738Be2d071b50f4b9f0D98A694a018BB"
   },
   {
     "name": "CoreVaultManager_FTestXRP",
     "contractName": "CoreVaultManagerProxy.sol",
-    "address": "0x11De168Bfe62425Af06cc82f3b19180DaB1e4E31",
+    "address": "0xe8A0Fa3aba071Ac4109574236FaC072AcB3DD581",
     "mustSwitchToProduction": true
+  },
+  {
+    "name": "MintingTagManager",
+    "contractName": "MintingTagManagerProxy.sol",
+    "address": "0x0D2E48ef680A586269aceaa607690222cF6D3893",
+    "mustSwitchToProduction": true
+  },
+  {
+    "name": "DirectMintingAndRedeemExtendedInit",
+    "contractName": "DirectMintingAndRedeemExtendedInit.sol",
+    "address": "0x8E0605214020008EE8C03f963ECBA91852b9480d"
   }
 ]
