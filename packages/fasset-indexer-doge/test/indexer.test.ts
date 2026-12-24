@@ -79,6 +79,28 @@ describe("doge/btc indexer", () => {
     })
   })
 
+  describe("block and cursor", () => {
+
+    it("should not keep a block whose cursor update failed, and index it cleanly on retry", async () => {
+      chain.setBlock(100, hash('a'), [])
+      // simulate a crash between storing the block and saving the cursor: every cursor write fails
+      const connection = orm.em.getConnection()
+      await connection.execute(`create or replace function fail_var_write() returns trigger as $$
+        begin raise exception 'simulated crash while saving the cursor'; end $$ language plpgsql`)
+      await connection.execute(`create trigger fail_var_write before insert or update on "var"
+        for each row execute function fail_var_write()`)
+      try {
+        await assert.rejects(indexer.run(100), /simulated crash while saving the cursor/)
+      } finally {
+        await connection.execute(`drop trigger if exists fail_var_write on "var"`)
+      }
+      assert.equal(await count(UnderlyingBlock), 0)
+      await indexer.run(100)
+      assert.equal(await count(UnderlyingBlock), 1)
+      assert.equal(await firstUnhandledBlock(), 101)
+    })
+  })
+
   describe("payment senders", () => {
 
     it("should read the sender from a single address field (Bitcoin Core 22 and later)", async () => {

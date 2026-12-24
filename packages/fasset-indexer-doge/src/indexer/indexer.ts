@@ -37,7 +37,6 @@ export class DogeIndexer {
       const blockhash = await this.context.provider.blockHash(i)
       const block = await this.context.provider.block(blockhash)
       await this.processBlock(block)
-      await this.setFirstUnhandledBlock(i + 1)
       logger.info(`${this.context.chainName} indexer processed block height ${i}`)
     }
   }
@@ -57,17 +56,15 @@ export class DogeIndexer {
     throw new Error(`No min ${this.context.chainName} block number found for in the database`)
   }
 
-  protected async setFirstUnhandledBlock(block: number): Promise<void> {
-    const em = this.context.orm.em.fork()
-    await setVar(em, this.context.firstUnhandledBlockDbKey, block.toString())
-  }
-
+  // The block and the cursor past it commit together: a crash between two separate commits left
+  // a stored block behind an unadvanced cursor, and storing it again failed on every retry.
   protected async processBlock(block: IDogeBlock): Promise<void> {
     await this.context.orm.em.transactional(async em => {
       const blockEnt = await this.storeDogeBlock(em, block)
       for (const tx of block.tx) {
         await this.processTx(em, tx, blockEnt)
       }
+      await setVar(em, this.context.firstUnhandledBlockDbKey, (block.height + 1).toString())
     })
   }
 
