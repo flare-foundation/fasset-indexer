@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { describe, before, beforeEach, after, it } from "mocha"
 import { use, expect } from "chai"
 import chaiAsPromised from "chai-as-promised"
@@ -7,6 +8,7 @@ import { Context } from "../src/context/context"
 import { EventInterface } from "../src/context/events"
 import { EventStorer } from "../src/indexer/eventlib/store-logic/event-storer"
 import { EventFixture } from "./fixtures/events/event"
+import { randomNativeAddress } from "./fixtures/utils"
 import { createTestContext, resetDatabase } from "./fixtures/db"
 import { EVENTS } from "../src/config/constants"
 
@@ -894,6 +896,51 @@ describe("FAsset evm events", () => {
         { fasset: FAssetType.FXRP }, { populate: [ 'personalAccount.address', 'personalAccount.underlyingAddress' ]})
       expect(personalAccountCreated.personalAccount.address.hex).to.equal(event.args[0])
       expect(personalAccountCreated.personalAccount.underlyingAddress.text).to.equal(event.args[1])
+    })
+
+    // createPersonalAccount(string) is permissionless and only checks that the owner is non-empty,
+    // so anyone can emit PersonalAccountCreated with an owner postgres cannot store or index
+    describe("personal account owners that cannot be stored as given", () => {
+      const storePersonalAccountCreated = async (xrplOwner: string) => {
+        const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+        const event = await fixture.generateEvent(EVENTS.MASTER_ACCOUNT_CONTROLLER.PERSONAL_ACCOUNT_CREATED,
+          assetManagerXrp, 'MASTER_ACCOUNT_CONTROLLER')
+        event.args = [event.args[0], xrplOwner]
+        expect(await storer.processEvent(event)).to.equal(true)
+        const account = await context.orm.em.fork().findOneOrFail(Entities.PersonalAccount,
+          { address: { hex: event.args[0] } }, { populate: ['underlyingAddress'] })
+        return { personalAccount: event.args[0] as string, owner: account.underlyingAddress.text }
+      }
+
+      it("should store a personal account whose owner contains a NUL byte", async () => {
+        const { personalAccount, owner } = await storePersonalAccountCreated("r\u0000x")
+        expect(owner).to.equal(`invalid:${personalAccount}`)
+      })
+
+      it("should store a personal account whose owner is too long to index", async () => {
+        const { personalAccount, owner } = await storePersonalAccountCreated(randomBytes(3000).toString('base64'))
+        expect(owner).to.equal(`invalid:${personalAccount}`)
+      })
+
+      it("should store two personal accounts whose invalid UTF-8 owners decode to the same text", async () => {
+        // the event parser replaces invalid UTF-8 with U+FFFD, so owners 0xff and 0xfe both arrive as "\uFFFD"
+        const first = await storePersonalAccountCreated("\uFFFD")
+        const second = await storePersonalAccountCreated("\uFFFD")
+        expect(first.owner).to.equal(`invalid:${first.personalAccount}`)
+        expect(second.owner).to.equal(`invalid:${second.personalAccount}`)
+      })
+
+      it("should not let an owner string claim another account's placeholder", async () => {
+        // personal account addresses are CREATE2-derived from the owner, so an attacker can compute one in advance
+        const victim = randomNativeAddress()
+        const attacker = await storePersonalAccountCreated(`invalid:${victim}`)
+        expect(attacker.owner).to.equal(`invalid:${attacker.personalAccount}`)
+        const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+        const event = await fixture.generateEvent(EVENTS.MASTER_ACCOUNT_CONTROLLER.PERSONAL_ACCOUNT_CREATED,
+          assetManagerXrp, 'MASTER_ACCOUNT_CONTROLLER')
+        event.args = [victim, "r\u0000x"]
+        expect(await storer.processEvent(event)).to.equal(true)
+      })
     })
 
   })

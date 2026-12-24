@@ -7,6 +7,29 @@ import type * as MAC from '../../../../chain/typechain/smartAccount/IMasterAccou
 import type { Event } from '../types'
 
 
+// Real XRPL addresses are at most 35 characters; this only bounds what can reach the unique
+// btree index on underlying_address.text, which fails above ~2.7 KB.
+const MAX_XRPL_OWNER_BYTES = 512
+const INVALID_OWNER_PREFIX = 'invalid:'
+
+/**
+ * createPersonalAccount(string) is permissionless and only requires a non-empty owner, so the owner
+ * is caller-chosen. Postgres cannot store a NUL byte or index a long value, and owners that the event
+ * parser decoded lossily (invalid UTF-8 becomes U+FFFD) can collide. Such an owner is replaced by a
+ * placeholder derived from the personal account, whose address the contract derives from the owner,
+ * so the placeholder is unique per owner and never looks like an XRPL address. Owners that already
+ * carry the placeholder prefix are replaced too: personal account addresses can be computed in
+ * advance, so such an owner could otherwise take another account's placeholder.
+ */
+export function storablePersonalAccountOwner(personalAccount: string, xrplOwner: string): string {
+  const storable = !xrplOwner.startsWith(INVALID_OWNER_PREFIX)
+    && !xrplOwner.includes('\u0000')
+    && !xrplOwner.includes('\uFFFD')
+    && Buffer.byteLength(xrplOwner, 'utf8') <= MAX_XRPL_OWNER_BYTES
+  return storable ? xrplOwner : `${INVALID_OWNER_PREFIX}${personalAccount}`
+}
+
+
 export class SmartAccountsEventStorer {
 
   async processEvent(em: EntityManager, log: Event, evmLog: Entities.EvmLog): Promise<boolean> {
@@ -90,7 +113,8 @@ export class SmartAccountsEventStorer {
   async storePersonalAccountCreated(em: EntityManager, log: Entities.EvmLog, args: MAC.PersonalAccountCreatedEvent.OutputTuple) {
     const [personalAccount, xrplOwner] = args
     const _address = await findOrCreateEntity(em, Entities.EvmAddress, { hex: personalAccount })
-    const _xrplOwner = await findOrCreateEntity(em, Entities.UnderlyingAddress, { text: xrplOwner })
+    const _xrplOwner = await findOrCreateEntity(em, Entities.UnderlyingAddress,
+      { text: storablePersonalAccountOwner(personalAccount, xrplOwner) })
     const account = await findOrCreateEntity(em, Entities.PersonalAccount,
       { address: _address }, {}, { underlyingAddress: _xrplOwner, fasset: FAssetType.FXRP, address: _address })
     return em.create(Entities.SM_PersonalAccountCreated, { fasset: FAssetType.FXRP, evmLog: log, personalAccount: account })

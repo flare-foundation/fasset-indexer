@@ -15,7 +15,7 @@ export class DogeDeforker {
       const dbBlock = await em.findOneOrFail(UnderlyingBlock, { height: i })
       const rpcBlock = await this.context.provider.block(i)
       if (dbBlock.hash !== rpcBlock.hash) {
-        logger.alert(`purging ${this.context.chainName} blocks at height ${i} due to found fork`)
+        logger.warn(`purging ${this.context.chainName} blocks at height ${i} due to found fork`)
         await this.purgeDataAtHeight(i)
       } else {
         break
