@@ -15,6 +15,11 @@ export class DogeIndexer {
     this.deforker = new DogeDeforker(context)
   }
 
+  // the FAsset whose payment references this chain carries; the BTC indexer reuses this class
+  protected get fasset(): FAssetType {
+    return FAssetType.FDOGE
+  }
+
   async run(startBlock?: number) {
     return await this.runHistoric(startBlock)
   }
@@ -96,7 +101,7 @@ export class DogeIndexer {
       hash: transaction.hash, block, value: BigInt(0), source: address
     })
     return em.create(UnderlyingReference, {
-      fasset: FAssetType.FDOGE, reference, transaction: _transaction, address, block
+      fasset: this.fasset, reference, transaction: _transaction, address, block
     })
   }
 

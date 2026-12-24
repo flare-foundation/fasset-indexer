@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, before, beforeEach, after, it } from "mocha"
+import { FAssetType } from "fasset-indexer-core"
 import { getVar, type ORM } from "fasset-indexer-core/orm"
 import { UnderlyingBlock, UnderlyingReference, UnderlyingTransaction } from "fasset-indexer-core/entities"
 import { DogeIndexer } from "../src/indexer/indexer"
@@ -102,6 +103,15 @@ describe("doge/btc indexer", () => {
   })
 
   describe("payment senders", () => {
+
+    it("should tag payment references as FDOGE", async () => {
+      const funding = fundingTx(hash('1'), { type: 'pubkeyhash', addresses: ['DSender'] })
+      chain.setBlock(100, hash('a'), [funding, referenceTx(hash('2'), { txid: funding.txid, vout: 0 })])
+      await indexer.run(100)
+      const references = await orm.em.fork().find(UnderlyingReference, {})
+      assert.equal(references.length, 1)
+      assert.equal(references[0].fasset, FAssetType.FDOGE)
+    })
 
     it("should read the sender from a single address field (Bitcoin Core 22 and later)", async () => {
       const funding = fundingTx(hash('1'), { type: 'witness_v0_keyhash', address: 'bc1qsender' })
