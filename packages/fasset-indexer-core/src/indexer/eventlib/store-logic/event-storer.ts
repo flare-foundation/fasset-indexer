@@ -235,7 +235,7 @@ export class EventStorer {
         await this.onAgentEnteredAvailable(em, log.args)
         break
       } case EVENTS.ASSET_MANAGER.AGENT_PING: {
-        await this.onAgentPing(em, evmLog, log.args)
+        if (await this.onAgentPing(em, evmLog, log.args) === null) return false
         break
       } case EVENTS.ASSET_MANAGER.AGENT_PING_RESPONSE: {
         await this.onAgentPingResponse(em, evmLog, log.args)
@@ -1429,9 +1429,11 @@ export class EventStorer {
     em: EntityManager,
     evmLog: Entities.EvmLog,
     logArgs: AssetManager.AgentPingEvent.OutputTuple
-  ): Promise<Entities.AgentPing> {
+  ): Promise<Entities.AgentPing | null> {
     const [ agentVault, sender, query ] = logArgs
-    const _agentVault = await em.findOneOrFail(Entities.AgentVault, { address: { hex: agentVault }})
+    // agentPing is permissionless, so the address may not be an (indexed) agent vault
+    const _agentVault = await em.findOne(Entities.AgentVault, { address: { hex: agentVault }})
+    if (_agentVault === null) return null
     const _sender = await findOrCreateEntity(em, Entities.EvmAddress, { hex: sender })
     return em.create(Entities.AgentPing, {
       evmLog, fasset: _agentVault.fasset, agentVault: _agentVault, sender: _sender, query
