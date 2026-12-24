@@ -29,19 +29,25 @@ export type IXrpAmount = string | IXrpIssuedAmount | IXrpMptAmount
 // a transaction whose amount is xrp itself, so denominated in drops
 export type IXrpNativeTransaction = IXrpTransaction & { Amount?: string }
 
+// What a payment actually delivered: rippled adds `delivered_amount` to its responses ('unavailable'
+// for ledgers before 2014-01-20), and the metadata itself records `DeliveredAmount` for partial payments.
+export interface IXrpTransactionMeta {
+  TransactionResult: string
+  delivered_amount?: IXrpAmount | 'unavailable'
+  DeliveredAmount?: IXrpAmount
+}
+
 export interface IXrpTransaction {
   Account: string
+  // for a partial payment (tfPartialPayment) only the most it may deliver
   Amount?: IXrpAmount
+  Flags?: number
   Fee: string
   Memos?: IXrpMemo[]
   Sequence: number
   hash: string
-  metaData?: {
-    TransactionResult: string
-  }
-  meta?: {
-    TransactionResult: string
-  }
+  metaData?: IXrpTransactionMeta
+  meta?: IXrpTransactionMeta
   Destination?: string
   DestinationTag?: number
   ledger_index: number

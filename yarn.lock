@@ -3587,8 +3587,11 @@ __metadata:
   resolution: "fasset-indexer-xrp@workspace:packages/fasset-indexer-xrp"
   dependencies:
     "@mikro-orm/knex": 6.3.6
+    "@types/mocha": ^10.0.6
     axios: ^1.9.0
     fasset-indexer-core: "workspace:*"
+    mocha: ^11.7.6
+    tsx: ^4.19.2
     xrpl: 2.3.1
   languageName: unknown
   linkType: soft

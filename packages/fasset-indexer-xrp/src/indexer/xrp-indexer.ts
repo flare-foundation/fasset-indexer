@@ -5,6 +5,9 @@ import { PaymentReference } from "fasset-indexer-core/utils"
 import { logger } from "fasset-indexer-core/logger"
 import { IXrpMemo, IXrpBlock, IXrpNativeTransaction, IXrpTransaction } from "../client/interface"
 import { XRP_BLOCK_HEIGHT_OFFSET, XRP_TIMESTAMP_UNIX_OFFSET } from "../config/constants"
+
+
+const TF_PARTIAL_PAYMENT = 0x00020000
 import type { XrpContext } from "../context"
 
 
@@ -147,7 +150,7 @@ export class XrpIndexer {
   ): Promise<Entities.UnderlyingTransaction> {
     let source: Entities.UnderlyingAddress | undefined
     let target: Entities.UnderlyingAddress | undefined
-    const { Account, Destination, DestinationTag, Amount } = transaction
+    const { Account, Destination, DestinationTag } = transaction
     if (Account != null) {
       source = await findOrCreateEntity(em, Entities.UnderlyingAddress, { text: Account })
     }
@@ -157,12 +160,26 @@ export class XrpIndexer {
     return findOrCreateEntity(em, Entities.UnderlyingTransaction,
       { hash: transaction.hash }, {}, {
         block, source, target,
-        value: BigInt(Amount ?? 0),
+        value: this.deliveredDrops(transaction),
         result: transaction?.metaData?.TransactionResult,
         fee: BigInt(transaction.Fee ?? 0),
         destinationTag: DestinationTag != null ? BigInt(DestinationTag) : undefined
        }
     )
+  }
+
+  // A partial payment's Amount is only the most it may deliver, so anyone could send 1 drop
+  // claiming any Amount: the value is what the metadata says was delivered.
+  protected deliveredDrops(transaction: IXrpNativeTransaction): bigint {
+    const meta = transaction.metaData ?? transaction.meta
+    const delivered = meta?.delivered_amount ?? meta?.DeliveredAmount
+    if (typeof delivered === 'string' && /^[0-9]+$/.test(delivered)) {
+      return BigInt(delivered)
+    }
+    if (((transaction.Flags ?? 0) & TF_PARTIAL_PAYMENT) !== 0) {
+      logger.warn(`${this.context.chainName} partial payment ${transaction.hash} has no delivered amount, storing its Amount`)
+    }
+    return BigInt(transaction.Amount ?? 0)
   }
 
   private async updateCoreVaultTracking(em: EntityManager): Promise<void> {
