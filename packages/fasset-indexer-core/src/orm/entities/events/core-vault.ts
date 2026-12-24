@@ -1,4 +1,4 @@
-import { Entity, Enum, ManyToOne, OneToOne, Property, Unique } from "@mikro-orm/core"
+import { Entity, Enum, ManyToOne, OneToOne, Property, Unique, BigIntType } from "@mikro-orm/core"
 import { ReturnFromCoreVaultResolution, TransferToCoreVaultResolution } from "../../../shared"
 import { uint256, uint64 } from "../../custom/uint"
 import { AgentEventBound, FAssetEventBound } from "./_bound"
@@ -11,7 +11,7 @@ import { BYTES32_LENGTH } from "../../../config/constants"
 @Unique({ properties: ['fasset', 'transferRedemptionRequestId'] })
 export class TransferToCoreVaultStarted extends AgentEventBound {
 
-  @Property({ type: 'number', index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   transferRedemptionRequestId!: number
 
   @Property({ type: new uint64() })
@@ -45,7 +45,7 @@ export class TransferToCoreVaultSuccessful extends FAssetEventBound {
 @Unique({ properties: ['fasset', 'requestId'] })
 export class ReturnFromCoreVaultRequested extends AgentEventBound {
 
-  @Property({ type: 'number', index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   requestId!: number
 
   @Property({ type: 'text', length: BYTES32_LENGTH, index: true })

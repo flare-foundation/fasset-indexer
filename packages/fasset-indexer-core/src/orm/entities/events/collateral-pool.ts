@@ -1,4 +1,4 @@
-import { Entity, Property, ManyToOne } from "@mikro-orm/core"
+import { Entity, Property, ManyToOne, BigIntType } from "@mikro-orm/core"
 import { uint256 } from "../../custom/uint"
 import { FAssetEventBound } from "./_bound"
 import { EvmAddress } from "../evm/address"
@@ -22,7 +22,7 @@ export class CollateralPoolEntered extends FAssetEventBound {
   @Property({ type: new uint256() })
   newFAssetFeeDebt!: bigint
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   timelockExpiresAt!: number
 }
 

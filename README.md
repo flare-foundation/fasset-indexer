@@ -22,7 +22,7 @@ Needs the following environment variables:
 - **DB_USER**: needs to be set for non-sqlite database type;
 - **DB_PASSWORD**: needs to be set for non-sqlite database type.
 - **DB_SCHEMA_UPDATE_TYPE**: should be set to `full` after a major update, otherwise should be set to `safe`. It reconciles the schema with the entity definitions and never rewrites data;
-- **RUN_DATA_MIGRATIONS**: set to `true` for one start to apply outstanding data migrations under `migrations/`, then unset. Separate from the above on purpose — see [schema migrations](#schema-migrations).
+- **RUN_DATA_MIGRATIONS**: set to `true` for one start to apply outstanding data migrations under `migrations/`, then unset. Not needed with `compose.yaml`, whose `migrate` job applies them before any service starts. Separate from the above on purpose — see [schema migrations](#schema-migrations).
 
 If new events want to be added to tracking without stopping the indexer, you should set:
 
@@ -66,9 +66,9 @@ To run the API, run `yarn run-api`.
 
 ## Schema migrations
 
-One-off SQL migrations live in `packages/fasset-indexer-core/migrations/` and are
-run manually; `DB_SCHEMA_UPDATE_TYPE` only reconciles the schema with the entity
-definitions, it does not rewrite data.
+One-off SQL migrations live in `packages/fasset-indexer-core/migrations/`;
+`DB_SCHEMA_UPDATE_TYPE` only reconciles the schema with the entity definitions,
+it does not rewrite data.
 
 **001-encode-evm-log-ids** must be run against any database indexed before evm
 log ids became position-encoded. `evm_log.id` is no longer an autoincrement
@@ -77,11 +77,31 @@ on-chain position and a block range converts to an id range arithmetically. This
 is what keeps back-indexed events sorted where they belong instead of at the top
 of the list with a fresh high id.
 
+**002-destroyed-agent-vaults** backfills vaults destroyed before the
+`AgentDestroyed` handler ran: it marks every vault with an `AgentDestroyed` event
+destroyed and removes its stale `agent_vault_info`.
+
+**003-failed-xrp-payment-values** sets the value of XRP payments with a result
+other than `tesSUCCESS` to 0. A `tec` result delivers nothing; the transaction,
+its result and its payment reference are kept.
+
 ### Applying them on deploy
 
-Migrations apply themselves on startup when **`RUN_DATA_MIGRATIONS=true`**, so a
-deployment nobody can shell into is migrated by setting that variable and rolling
-the image. Unset it again afterwards.
+With `compose.yaml`, nothing needs setting: the **`migrate`** service runs
+`run-data-migrations.js` before anything else. It reconciles the schema, applies
+every outstanding migration and exits, and every other service waits for it to
+exit 0 (`service_completed_successfully`). If a migration or its verification
+fails, compose reports the failed dependency and starts none of the services; the
+migration stays pending, so fix the cause and deploy again. Once everything is recorded the job is a
+no-op that exits straight away.
+
+Anywhere else, run the same job before starting the services:
+
+```
+node packages/fasset-indexer-core/dist/src/run/run-data-migrations.js
+```
+
+or start a service once with **`RUN_DATA_MIGRATIONS=true`**, then unset it.
 
 This is deliberately **not** tied to `DB_SCHEMA_UPDATE_TYPE`. Reconciling the
 schema with the entities and rewriting millions of rows are different operations

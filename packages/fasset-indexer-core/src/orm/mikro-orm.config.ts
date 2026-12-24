@@ -2,6 +2,7 @@ import { defineConfig, MikroORM } from "@mikro-orm/core"
 import * as Entities from './entities'
 import { updateSchema } from "./utils"
 import { runDataMigrations } from "./data-migrations"
+import { readInt8AsNumber } from "./int8"
 import { MIN_DATABASE_POOL_CONNECTIONS, MAX_DATABASE_POOL_CONNECTIONS } from "../config/constants"
 import type { Options } from "@mikro-orm/core"
 import type { AbstractSqlDriver } from "@mikro-orm/knex"
@@ -22,6 +23,7 @@ export const ORM_OPTIONS: Options<AbstractSqlDriver> = defineConfig({
 export async function createOrm(
   options: OrmOptions, update: SchemaUpdate, runMigrations = false
 ): Promise<ORM> {
+  readInt8AsNumber()
   const initOptions = { ...ORM_OPTIONS, ...options }
   const orm = await MikroORM.init(initOptions)
   await updateSchema(orm, update)

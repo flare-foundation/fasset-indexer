@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, Property, Unique } from "@mikro-orm/core"
+import { Entity, ManyToOne, Property, Unique, BigIntType } from "@mikro-orm/core"
 import { uint256 } from "../../custom/uint"
 import { EvmAddress } from "../evm/address"
 import { AgentEventBound, FAssetEventBound } from "./_bound"
@@ -36,7 +36,7 @@ export class RedemptionWithTagRequested extends RedemptionRequested {
 @Unique({ properties: ['fasset', 'requestId'] })
 export class SystemRedemptionFeePaid extends AgentEventBound {
 
-  @Property({ type: 'number', index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   requestId!: number
 
   @Property({ type: new uint256() })

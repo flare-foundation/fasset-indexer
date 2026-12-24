@@ -1,4 +1,4 @@
-import { Entity, Property } from "@mikro-orm/core"
+import { Entity, Property, BigIntType } from "@mikro-orm/core"
 
 
 @Entity()
@@ -10,6 +10,6 @@ export class UnderlyingBlock {
   @Property({ type: 'text', unique: true })
   hash!: string
 
-  @Property({ type: 'integer' })
+  @Property({ type: new BigIntType('number') })
   timestamp!: number
 }

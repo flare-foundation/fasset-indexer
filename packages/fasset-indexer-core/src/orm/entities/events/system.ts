@@ -1,4 +1,4 @@
-import { Entity, ManyToOne, Property } from "@mikro-orm/core"
+import { Entity, ManyToOne, Property, BigIntType } from "@mikro-orm/core"
 import { FAssetEventBound } from "./_bound"
 import { EvmAddress } from "../evm/address"
 import { CollateralTypeAdded } from "./token"
@@ -8,13 +8,13 @@ import { uint64 } from "../../custom/uint"
 @Entity()
 export class CurrentUnderlyingBlockUpdated extends FAssetEventBound {
 
-  @Property({ type: 'number', index: true })
+  @Property({ type: new BigIntType('number'), index: true })
   underlyingBlockNumber!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   underlyingBlockTimestamp!: number
 
-  @Property({ type: 'number' })
+  @Property({ type: new BigIntType('number') })
   updatedAt!: number
 }
 

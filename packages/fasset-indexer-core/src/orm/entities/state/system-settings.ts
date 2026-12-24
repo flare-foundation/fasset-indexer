@@ -1,4 +1,4 @@
-import { Entity, Enum, Property } from "@mikro-orm/core"
+import { Entity, Enum, Property, BigIntType } from "@mikro-orm/core"
 import { uint256 } from "../../custom/uint"
 import { FAssetType } from "../../../shared"
 
@@ -15,7 +15,7 @@ export class SystemSettings {
   @Enum({ type: () => FAssetType, primary: true })
   fasset!: FAssetType
 
-  @Property({ type: 'integer' })
+  @Property({ type: new BigIntType('number') })
   updatedAt!: number
 
   // === asset manager — minting / collateral ===
@@ -189,13 +189,13 @@ export class SystemSettings {
   @Property({ type: new uint256(), nullable: true })
   directMintingHourlyMintedUBA?: bigint
 
-  @Property({ type: 'integer', nullable: true })
+  @Property({ type: new BigIntType('number'), nullable: true })
   directMintingHourlyWindowStart?: number
 
   @Property({ type: new uint256(), nullable: true })
   directMintingDailyMintedUBA?: bigint
 
-  @Property({ type: 'integer', nullable: true })
+  @Property({ type: new BigIntType('number'), nullable: true })
   directMintingDailyWindowStart?: number
 
   // === asset manager — core vault parameters (null when no core vault configured) ===

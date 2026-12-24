@@ -48,7 +48,9 @@ export class AgentVault {
   @OneToOne({ entity: () => EvmAddress, owner: true, primary: true })
   address!: EvmAddress
 
-  @OneToOne({ entity: () => UnderlyingAddress, owner: true })
+  // Not unique: an asset manager only stops an underlying address being reused within itself, so
+  // asset managers on the same chain (e.g. FTestXRP and FSimCoinX on coston) can share one.
+  @ManyToOne({ entity: () => UnderlyingAddress })
   underlyingAddress!: UnderlyingAddress
 
   @ManyToOne({ entity: () => EvmAddress, unique: true })

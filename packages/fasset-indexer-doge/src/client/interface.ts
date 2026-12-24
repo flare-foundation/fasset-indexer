@@ -1,7 +1,9 @@
+// A coinbase input has `coinbase` and no `txid`, `vout` or `scriptSig`.
 export interface IDogeVin {
-  txid: string
-  vout: number
-  scriptSig: {
+  txid?: string
+  vout?: number
+  coinbase?: string
+  scriptSig?: {
     asm: string
     hex: string
   }
@@ -14,9 +16,13 @@ export interface IDogeVout {
   scriptPubKey: {
     asm: string
     hex: string
-    reqSigs: number
     type: string
-    addresses: string[]
+    // Bitcoin Core 22 and later return a single `address` and no `addresses`/`reqSigs`;
+    // dogecoind still returns `addresses`. Outputs without an address (nonstandard, bare
+    // multisig, OP_RETURN) have neither.
+    address?: string
+    addresses?: string[]
+    reqSigs?: number
   }
 }
 

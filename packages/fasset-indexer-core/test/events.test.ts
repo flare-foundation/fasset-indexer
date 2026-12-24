@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { describe, before, beforeEach, after, it } from "mocha"
 import { use, expect } from "chai"
 import chaiAsPromised from "chai-as-promised"
@@ -7,6 +8,7 @@ import { Context } from "../src/context/context"
 import { EventInterface } from "../src/context/events"
 import { EventStorer } from "../src/indexer/eventlib/store-logic/event-storer"
 import { EventFixture } from "./fixtures/events/event"
+import { randomNativeAddress } from "./fixtures/utils"
 import { createTestContext, resetDatabase } from "./fixtures/db"
 import { EVENTS } from "../src/config/constants"
 
@@ -217,6 +219,31 @@ describe("FAsset evm events", () => {
       expect(confirmedClosedMintingPayment.agentVault.address.hex).to.equal(confirmedClosedMintingPaymentEvent.args[0])
       expect(confirmedClosedMintingPayment.transactionHash).to.equal(confirmedClosedMintingPaymentEvent.args[1])
       expect(confirmedClosedMintingPayment.depositedUBA).to.equal(confirmedClosedMintingPaymentEvent.args[2])
+    })
+
+    it("should store agent destroyed, mark the vault destroyed and drop its live info", async () => {
+      const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+      const [agentVault] = await fixture.storeInitialAgents(FAssetType.FXRP)
+      const setup = context.orm.em.fork()
+      setup.create(Entities.AgentVaultInfo, {
+        agentVault: await setup.findOneOrFail(Entities.AgentVault, { address: { hex: agentVault.address.hex } }),
+        status: 0, publiclyAvailable: true, freeCollateralLots: 0n,
+        totalVaultCollateralWei: 0n, freeVaultCollateralWei: 0n, vaultCollateralRatioBIPS: 0n,
+        totalPoolCollateralNATWei: 0n, freePoolCollateralNATWei: 0n, poolCollateralRatioBIPS: 0n,
+        totalAgentPoolTokensWei: 0n, freeAgentPoolTokensWei: 0n,
+        mintedUBA: 0n, reservedUBA: 0n, redeemingUBA: 0n, poolRedeemingUBA: 0n, dustUBA: 0n,
+        liquidationStartTimestamp: 0, maxLiquidationAmountUBA: 0n,
+        liquidationPaymentFactorVaultBIPS: 0n, liquidationPaymentFactorPoolBIPS: 0n,
+        underlyingBalanceUBA: 0n, requiredUnderlyingBalanceUBA: 0n, freeUnderlyingBalanceUBA: 0n
+      })
+      await setup.flush()
+      const agentDestroyedEvent = await fixture.generateEvent(EVENTS.ASSET_MANAGER.AGENT_VAULT_DESTROYED, assetManagerXrp)
+      expect(await storer.processEvent(agentDestroyedEvent)).to.equal(true)
+      const em = context.orm.em.fork()
+      const vault = { address: { hex: agentVault.address.hex } }
+      expect(await em.count(Entities.AgentVaultDestroyed, { agentVault: vault })).to.equal(1)
+      expect((await em.findOneOrFail(Entities.AgentVault, vault)).destroyed).to.equal(true)
+      expect(await em.count(Entities.AgentVaultInfo, { agentVault: vault })).to.equal(0)
     })
 
     it("should store agent ping", async () => {
@@ -909,9 +936,107 @@ describe("FAsset evm events", () => {
       expect(personalAccountCreated.personalAccount.underlyingAddress.text).to.equal(event.args[1])
     })
 
+    // createPersonalAccount(string) is permissionless and only checks that the owner is non-empty,
+    // so anyone can emit PersonalAccountCreated with an owner postgres cannot store or index
+    describe("personal account owners that cannot be stored as given", () => {
+      const storePersonalAccountCreated = async (xrplOwner: string) => {
+        const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+        const event = await fixture.generateEvent(EVENTS.MASTER_ACCOUNT_CONTROLLER.PERSONAL_ACCOUNT_CREATED,
+          assetManagerXrp, 'MASTER_ACCOUNT_CONTROLLER')
+        event.args = [event.args[0], xrplOwner]
+        expect(await storer.processEvent(event)).to.equal(true)
+        const account = await context.orm.em.fork().findOneOrFail(Entities.PersonalAccount,
+          { address: { hex: event.args[0] } }, { populate: ['underlyingAddress'] })
+        return { personalAccount: event.args[0] as string, owner: account.underlyingAddress.text }
+      }
+
+      it("should store a personal account whose owner contains a NUL byte", async () => {
+        const { personalAccount, owner } = await storePersonalAccountCreated("r\u0000x")
+        expect(owner).to.equal(`invalid:${personalAccount}`)
+      })
+
+      it("should store a personal account whose owner is too long to index", async () => {
+        const { personalAccount, owner } = await storePersonalAccountCreated(randomBytes(3000).toString('base64'))
+        expect(owner).to.equal(`invalid:${personalAccount}`)
+      })
+
+      it("should store two personal accounts whose invalid UTF-8 owners decode to the same text", async () => {
+        // the event parser replaces invalid UTF-8 with U+FFFD, so owners 0xff and 0xfe both arrive as "\uFFFD"
+        const first = await storePersonalAccountCreated("\uFFFD")
+        const second = await storePersonalAccountCreated("\uFFFD")
+        expect(first.owner).to.equal(`invalid:${first.personalAccount}`)
+        expect(second.owner).to.equal(`invalid:${second.personalAccount}`)
+      })
+
+      it("should not let an owner string claim another account's placeholder", async () => {
+        // personal account addresses are CREATE2-derived from the owner, so an attacker can compute one in advance
+        const victim = randomNativeAddress()
+        const attacker = await storePersonalAccountCreated(`invalid:${victim}`)
+        expect(attacker.owner).to.equal(`invalid:${attacker.personalAccount}`)
+        const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+        const event = await fixture.generateEvent(EVENTS.MASTER_ACCOUNT_CONTROLLER.PERSONAL_ACCOUNT_CREATED,
+          assetManagerXrp, 'MASTER_ACCOUNT_CONTROLLER')
+        event.args = [victim, "r\u0000x"]
+        expect(await storer.processEvent(event)).to.equal(true)
+      })
+    })
+
   })
 
   describe("edge cases", () => {
+
+    it("should store ids, underlying blocks and timestamps past 32 bits", async () => {
+      // request ids are uint64 counters advancing by up to 1000 per request, and unix
+      // timestamps pass 2^31 on 2038-01-19; a 32-bit column rejected the event on every retry
+      const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)
+      await fixture.storeInitialAgents(FAssetType.FXRP)
+      const event = await fixture.generateEvent(EVENTS.ASSET_MANAGER.COLLATERAL_RESERVED, assetManagerXrp)
+      const past32Bits = 2 ** 31 + 7
+      event.args[2] = BigInt(past32Bits) // collateral reservation id
+      event.args[5] = BigInt(past32Bits + 1) // first underlying block
+      event.args[6] = BigInt(past32Bits + 2) // last underlying block
+      event.args[7] = BigInt(2 ** 32) // last underlying timestamp
+      event.block.timestamp = 2 ** 31 + 1 // evm block timestamp
+      expect(await storer.processEvent(event)).to.equal(true)
+      const collateralReserved = await context.orm.em.fork().findOneOrFail(Entities.CollateralReserved,
+        { collateralReservationId: past32Bits }, { populate: ['evmLog.block'] })
+      expect(collateralReserved.firstUnderlyingBlock).to.equal(past32Bits + 1)
+      expect(collateralReserved.lastUnderlyingBlock).to.equal(past32Bits + 2)
+      expect(collateralReserved.lastUnderlyingTimestamp).to.equal(2 ** 32)
+      expect(collateralReserved.evmLog.block.timestamp).to.equal(2 ** 31 + 1)
+    })
+
+    it("should read 64-bit integers as numbers in raw queries", async () => {
+      // the api reads timestamps and request ids through raw sql, which bypasses the orm's types
+      const [row] = await context.orm.em.fork().getConnection().execute(
+        `select count(*) as n, 2147483648::int8 as big from evm_block`)
+      expect(row.n).to.equal(0)
+      expect(row.big).to.equal(2 ** 31)
+    })
+
+    it("should store agent vaults of different asset managers that share an underlying address", async () => {
+      // the asset manager only stops an underlying address being reused within itself; on coston
+      // FTestXRP and FSimCoinX both run on testXRP, so one address can back a vault in each
+      await fixture.storeInitialAgents(FAssetType.FXRP)
+      const underlyingAddress = "rSharedUnderlyingAddress1111111111"
+      const vaults: string[] = []
+      for (const assetManager of [ASSET_MANAGER_FXRP, "AssetManager_FSimCoinX"]) {
+        const address = context.requireContractAddress(assetManager)
+        const collateralTypeAdded = await fixture.generateEvent(EVENTS.ASSET_MANAGER.COLLATERAL_TYPE_ADDED, address)
+        await storer.processEvent(collateralTypeAdded)
+        const agentVaultCreated = await fixture.generateEvent(EVENTS.ASSET_MANAGER.AGENT_VAULT_CREATED, address)
+        agentVaultCreated.args.creationData[2] = underlyingAddress
+        agentVaultCreated.args.creationData[3] = collateralTypeAdded.args[1]
+        expect(await storer.processEvent(agentVaultCreated)).to.equal(true)
+        vaults.push(agentVaultCreated.args[1])
+      }
+      const em = context.orm.em.fork()
+      for (const vault of vaults) {
+        const agentVault = await em.findOneOrFail(Entities.AgentVault,
+          { address: { hex: vault } }, { populate: ['underlyingAddress'] })
+        expect(agentVault.underlyingAddress.text).to.equal(underlyingAddress)
+      }
+    })
 
     it("should be able to store collateral reserved events with same ids, from different fassets", async () => {
       const assetManagerXrp = context.requireContractAddress(ASSET_MANAGER_FXRP)

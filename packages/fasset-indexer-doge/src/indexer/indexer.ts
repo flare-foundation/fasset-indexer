@@ -15,6 +15,11 @@ export class DogeIndexer {
     this.deforker = new DogeDeforker(context)
   }
 
+  // the FAsset whose payment references this chain carries; the BTC indexer reuses this class
+  protected get fasset(): FAssetType {
+    return FAssetType.FDOGE
+  }
+
   async run(startBlock?: number) {
     return await this.runHistoric(startBlock)
   }
@@ -37,7 +42,6 @@ export class DogeIndexer {
       const blockhash = await this.context.provider.blockHash(i)
       const block = await this.context.provider.block(blockhash)
       await this.processBlock(block)
-      await this.setFirstUnhandledBlock(i + 1)
       logger.info(`${this.context.chainName} indexer processed block height ${i}`)
     }
   }
@@ -57,17 +61,15 @@ export class DogeIndexer {
     throw new Error(`No min ${this.context.chainName} block number found for in the database`)
   }
 
-  protected async setFirstUnhandledBlock(block: number): Promise<void> {
-    const em = this.context.orm.em.fork()
-    await setVar(em, this.context.firstUnhandledBlockDbKey, block.toString())
-  }
-
+  // The block and the cursor past it commit together: a crash between two separate commits left
+  // a stored block behind an unadvanced cursor, and storing it again failed on every retry.
   protected async processBlock(block: IDogeBlock): Promise<void> {
     await this.context.orm.em.transactional(async em => {
       const blockEnt = await this.storeDogeBlock(em, block)
       for (const tx of block.tx) {
         await this.processTx(em, tx, blockEnt)
       }
+      await setVar(em, this.context.firstUnhandledBlockDbKey, (block.height + 1).toString())
     })
   }
 
@@ -77,6 +79,10 @@ export class DogeIndexer {
       const reference = this.extractReference(vout)
       if (reference == null) continue
       const sender = await this.extractTransactionSender(tx)
+      if (sender == null) {
+        logger.warn(`${this.context.chainName} indexer skipped reference ${reference} in tx ${tx.txid}: sender has no address`)
+        break
+      }
       const address = await findOrCreateEntity(em, UnderlyingAddress, { text: sender })
       await this.storeVoutReference(em, reference, tx, address, block)
       break
@@ -91,11 +97,13 @@ export class DogeIndexer {
     em: EntityManager, reference: string, transaction: IDogeTx,
     address: UnderlyingAddress, block: UnderlyingBlock
   ): Promise<UnderlyingReference> {
+    // txid, not hash: for a segwit transaction `hash` is the wtxid, while FDC proofs and
+    // redemption confirmations name the payment by txid (for dogecoin the two are equal)
     const _transaction = await findOrCreateEntity(em, UnderlyingTransaction, {
-      hash: transaction.hash, block, value: BigInt(0), source: address
+      hash: transaction.txid, block, value: BigInt(0), source: address
     })
     return em.create(UnderlyingReference, {
-      fasset: FAssetType.FDOGE, reference, transaction: _transaction, address, block
+      fasset: this.fasset, reference, transaction: _transaction, address, block
     })
   }
 
@@ -109,11 +117,17 @@ export class DogeIndexer {
     return isValid ? formattedReference : null
   }
 
-  private async extractTransactionSender(tx: IDogeTx): Promise<string> {
+  // The sender is the address of the output spent by the first input, or null when there is
+  // none: a coinbase input spends nothing, and nonstandard or bare multisig outputs have no address.
+  private async extractTransactionSender(tx: IDogeTx): Promise<string | null> {
     const vin = tx.vin[0]
-    const txid = vin.txid
-    const vout = vin.vout
-    const txDetails = await this.context.provider.transaction(txid)
-    return txDetails.vout[vout].scriptPubKey.addresses[0]
+    if (vin?.txid == null || vin.vout == null) return null
+    const funding = await this.context.provider.transaction(vin.txid)
+    if (funding == null) {
+      // a real input's funding transaction must exist; a missing one is an RPC problem (e.g. no txindex), so retry
+      throw new Error(`${this.context.chainName} transaction ${vin.txid} spent by ${tx.txid} not found`)
+    }
+    const scriptPubKey = funding.vout[vin.vout]?.scriptPubKey
+    return scriptPubKey?.address ?? scriptPubKey?.addresses?.[0] ?? null
   }
 }

@@ -1,5 +1,5 @@
 import { setVar, type EntityManager } from "fasset-indexer-core/orm"
-import { UnderlyingBlock, UnderlyingReference } from "fasset-indexer-core/entities"
+import { UnderlyingBlock, UnderlyingReference, UnderlyingTransaction } from "fasset-indexer-core/entities"
 import { logger } from "fasset-indexer-core/logger"
 import { DogeContext } from "../context"
 
@@ -15,7 +15,7 @@ export class DogeDeforker {
       const dbBlock = await em.findOneOrFail(UnderlyingBlock, { height: i })
       const rpcBlock = await this.context.provider.block(i)
       if (dbBlock.hash !== rpcBlock.hash) {
-        logger.alert(`purging ${this.context.chainName} blocks at height ${i} due to found fork`)
+        logger.warn(`purging ${this.context.chainName} blocks at height ${i} due to found fork`)
         await this.purgeDataAtHeight(i)
       } else {
         break
@@ -25,8 +25,10 @@ export class DogeDeforker {
 
   protected async purgeDataAtHeight(height: number): Promise<void> {
     await this.context.orm.em.transactional(async (em: EntityManager) => {
-      await em.nativeDelete(UnderlyingBlock, { height })
+      // children first: references and transactions point at the block without ON DELETE CASCADE
       await em.nativeDelete(UnderlyingReference, { block: { height } })
+      await em.nativeDelete(UnderlyingTransaction, { block: { height } })
+      await em.nativeDelete(UnderlyingBlock, { height })
       await setVar(em, this.context.firstUnhandledBlockDbKey, height.toString())
     })
   }

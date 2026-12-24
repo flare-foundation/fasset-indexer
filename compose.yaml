@@ -4,6 +4,9 @@ x-templates:
     depends_on:
       db-postgres:
         condition: service_healthy
+      # nothing starts until the pre-deploy migrate job has exited 0
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
   x-postgres-env: &postgres-env
     DB_TYPE: postgres
@@ -13,13 +16,29 @@ x-templates:
     DB_USER: ${POSTGRES_USER}
     DB_PASSWORD: ${POSTGRES_PASSWORD}
     DB_SCHEMA_UPDATE_TYPE: ${DB_SCHEMA_UPDATE_TYPE}
-    # Applies outstanding data migrations on startup; set for one deploy, then
-    # unset. Separate from DB_SCHEMA_UPDATE_TYPE on purpose -- that reconciles the
-    # schema, this rewrites data. Defaulted so an unset value is simply off
-    # rather than an unresolved-variable warning.
+    # Not needed here: the migrate service applies outstanding data migrations
+    # before anything else starts. Kept for starting a service on its own.
+    # Defaulted so an unset value is simply off rather than an
+    # unresolved-variable warning.
     RUN_DATA_MIGRATIONS: ${RUN_DATA_MIGRATIONS:-}
 
 services:
+  # Pre-deploy job: reconciles the schema, applies every outstanding data
+  # migration under packages/fasset-indexer-core/migrations, and exits. Every
+  # other service waits for it to exit 0, so a failed migration stops the
+  # deploy before anything writes to the database. Rerunning it is a no-op once
+  # the migrations are recorded.
+  migrate:
+    image: ${CI_REGISTRY_IMAGE}:${DEPLOY_IMAGE_TAG}
+    container_name: ${COMPOSE_PROJECT_NAME}-migrate
+    profiles: ["core", "watchdog", "api", "ripple", "dogecoin"]
+    command: ["node", "/app/packages/fasset-indexer-core/dist/src/run/run-data-migrations.js"]
+    environment:
+      <<: *postgres-env
+    depends_on:
+      db-postgres:
+        condition: service_healthy
+    restart: "no"
   core:
     <<: *base-svc
     container_name: ${COMPOSE_PROJECT_NAME}-core
