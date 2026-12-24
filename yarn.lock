@@ -3575,7 +3575,10 @@ __metadata:
   resolution: "fasset-indexer-doge@workspace:packages/fasset-indexer-doge"
   dependencies:
     "@mikro-orm/knex": 6.3.6
+    "@types/mocha": ^10.0.6
     fasset-indexer-core: "workspace:*"
+    mocha: ^11.7.6
+    tsx: ^4.19.2
   languageName: unknown
   linkType: soft
 

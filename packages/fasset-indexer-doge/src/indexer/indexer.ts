@@ -77,6 +77,10 @@ export class DogeIndexer {
       const reference = this.extractReference(vout)
       if (reference == null) continue
       const sender = await this.extractTransactionSender(tx)
+      if (sender == null) {
+        logger.warn(`${this.context.chainName} indexer skipped reference ${reference} in tx ${tx.txid}: sender has no address`)
+        break
+      }
       const address = await findOrCreateEntity(em, UnderlyingAddress, { text: sender })
       await this.storeVoutReference(em, reference, tx, address, block)
       break
@@ -109,11 +113,17 @@ export class DogeIndexer {
     return isValid ? formattedReference : null
   }
 
-  private async extractTransactionSender(tx: IDogeTx): Promise<string> {
+  // The sender is the address of the output spent by the first input, or null when there is
+  // none: a coinbase input spends nothing, and nonstandard or bare multisig outputs have no address.
+  private async extractTransactionSender(tx: IDogeTx): Promise<string | null> {
     const vin = tx.vin[0]
-    const txid = vin.txid
-    const vout = vin.vout
-    const txDetails = await this.context.provider.transaction(txid)
-    return txDetails.vout[vout].scriptPubKey.addresses[0]
+    if (vin?.txid == null || vin.vout == null) return null
+    const funding = await this.context.provider.transaction(vin.txid)
+    if (funding == null) {
+      // a real input's funding transaction must exist; a missing one is an RPC problem (e.g. no txindex), so retry
+      throw new Error(`${this.context.chainName} transaction ${vin.txid} spent by ${tx.txid} not found`)
+    }
+    const scriptPubKey = funding.vout[vin.vout]?.scriptPubKey
+    return scriptPubKey?.address ?? scriptPubKey?.addresses?.[0] ?? null
   }
 }
